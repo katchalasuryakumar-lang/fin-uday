@@ -1,0 +1,153 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid}
+// Fields:
+//   - uid: string (required)
+//   - name: string (optional)
+//   - email: string (required, email format)
+//   - financialHealthScore: number (optional, 0-100)
+//   - behaviorType: string (optional, enum: Saver, Normal Spender, Overspender)
+//   - lastAnalysisDate: string (optional, ISO 8601)
+//   - monthlyBudget: number (optional, non-negative)
+//
+// Collection: transactions
+// Document ID: {transactionId}
+// Fields:
+//   - uid: string (required, matches owner)
+//   - amount: number (required, positive)
+//   - date: string (required, ISO 8601)
+//   - category: string (required)
+//   - type: string (required, enum: income, expense)
+//   - description: string (optional)
+//   - source: string (required, enum: manual, sms, email, ocr)
+//
+// Collection: savingsGoals
+// Document ID: {goalId}
+// Fields:
+//   - uid: string (required, matches owner)
+//   - name: string (required)
+//   - targetAmount: number (required, positive)
+//   - currentAmount: number (required, non-negative)
+//   - deadline: string (required, ISO 8601)
+//
+// Collection: billReminders
+// Document ID: {reminderId}
+// Fields:
+//   - uid: string (required, matches owner)
+//   - name: string (required)
+//   - amount: number (required, positive)
+//   - dueDate: string (required, ISO 8601)
+//   - isPaid: bool (required)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function isRequestOwner() {
+      return isAuthenticated() && request.auth.uid == request.resource.data.uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.uid is string && 
+             data.email is string && isValidEmail(data.email) &&
+             (!('financialHealthScore' in data) || (data.financialHealthScore is number && data.financialHealthScore >= 0 && data.financialHealthScore <= 100)) &&
+             (!('behaviorType' in data) || (data.behaviorType in ['Saver', 'Normal Spender', 'Overspender'])) &&
+             (!('lastAnalysisDate' in data) || isValidDateString(data.lastAnalysisDate)) &&
+             (!('monthlyBudget' in data) || (data.monthlyBudget is number && data.monthlyBudget >= 0));
+    }
+
+    function isValidTransaction(data) {
+      return data.uid is string &&
+             data.amount is number && data.amount >= 0 &&
+             data.date is string && isValidDateString(data.date) &&
+             data.category is string &&
+             data.type in ['income', 'expense'] &&
+             data.source in ['manual', 'sms', 'email', 'ocr'];
+    }
+
+    function isValidGoal(data) {
+      return data.uid is string &&
+             data.name is string && data.name.size() > 0 &&
+             data.targetAmount is number && data.targetAmount > 0 &&
+             data.currentAmount is number && data.currentAmount >= 0 &&
+             data.deadline is string && isValidDateString(data.deadline);
+    }
+
+    function isValidReminder(data) {
+      return data.uid is string &&
+             data.name is string && data.name.size() > 0 &&
+             data.amount is number && data.amount > 0 &&
+             data.dueDate is string && isValidDateString(data.dueDate) &&
+             data.isPaid is bool;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if isRequestOwner() && isValidTransaction(request.resource.data);
+      allow update: if isDocOwner() && isRequestOwner() && isValidTransaction(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /savingsGoals/{goalId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if isRequestOwner() && isValidGoal(request.resource.data);
+      allow update: if isDocOwner() && isRequestOwner() && isValidGoal(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /billReminders/{reminderId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if isRequestOwner() && isValidReminder(request.resource.data);
+      allow update: if isDocOwner() && isRequestOwner() && isValidReminder(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "entities": {
+    "users": {
+      "title": "User Profile",
+      "description": "Stores user-specific financial profile and analysis.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique identifier for the user." },
+        "name": { "type": "string", "description": "User's full name." },
+        "email": { "type": "string", "format": "email", "description": "User's email address." },
+        "financialHealthScore": { "type": "number", "description": "Calculated financial health score (0-100)." },
+        "behaviorType": { "type": "string", "enum": ["Saver", "Normal Spender", "Overspender"], "description": "Detected spending behavior type." },
+        "lastAnalysisDate": { "type": "string", "format": "date-time", "description": "Last time AI analysis was performed." },
+        "monthlyBudget": { "type": "number", "description": "User's set monthly budget." }
+      },
+      "required": ["uid", "email"]
+    },
+    "transactions": {
+      "title": "Transaction",
+      "description": "Represents an income or expense record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner's user ID." },
+        "amount": { "type": "number", "description": "Transaction amount." },
+        "date": { "type": "string", "format": "date-time", "description": "Date of the transaction." },
+        "category": { "type": "string", "description": "Category (e.g., Food, Travel, Shopping, Bills, Entertainment, Income)." },
+        "type": { "type": "string", "enum": ["income", "expense"], "description": "Type of transaction." },
+        "description": { "type": "string", "description": "Optional description." },
+        "source": { "type": "string", "enum": ["manual", "sms", "email", "ocr"], "description": "Source of the transaction data." }
+      },
+      "required": ["uid", "amount", "date", "category", "type"]
+    },
+    "savingsGoals": {
+      "title": "Savings Goal",
+      "description": "A goal set by the user to save a specific amount.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner's user ID." },
+        "name": { "type": "string", "description": "Name of the goal." },
+        "targetAmount": { "type": "number", "description": "Target amount to save." },
+        "currentAmount": { "type": "number", "description": "Currently saved amount." },
+        "deadline": { "type": "string", "format": "date-time", "description": "Goal deadline." }
+      },
+      "required": ["uid", "name", "targetAmount", "currentAmount"]
+    },
+    "billReminders": {
+      "title": "Bill Reminder",
+      "description": "A reminder for an upcoming bill payment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner's user ID." },
+        "name": { "type": "string", "description": "Bill name." },
+        "amount": { "type": "number", "description": "Bill amount." },
+        "dueDate": { "type": "string", "format": "date-time", "description": "Due date for the bill." },
+        "isPaid": { "type": "boolean", "description": "Whether the bill is paid." }
+      },
+      "required": ["uid", "name", "amount", "dueDate", "isPaid"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "users", "description": "User profile document." },
+    "/transactions/{transactionId}": { "schema": "transactions", "description": "Collection of all transactions." },
+    "/savingsGoals/{goalId}": { "schema": "savingsGoals", "description": "Collection of savings goals." },
+    "/billReminders/{reminderId}": { "schema": "billReminders", "description": "Collection of bill reminders." }
+  }
+}
